@@ -16,7 +16,7 @@
 #include "chrono"
 
 
-#if defined(WIN32) && !defined(HAVE_SDL)
+#if defined(WIN32) && !defined(HAVE_SDL) && !defined(HAVE_SDL2) && !defined(HAVE_SDL3)
 hgui_driver &driver=*hgui_driver_default_get();
 #include "windows.h"
 #include "tchar.h"
@@ -386,7 +386,8 @@ LRESULT CALLBACK WindowProcedure (HWND hwnd, UINT message, WPARAM wParam, LPARAM
         {
         case VK_RETURN:
         {
-            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_RETURN;
+            //小键盘上的回车键为扩展键
+            key.key_value = (((lParam & 0x01000000) != 0) ? HGUI_GUI_EVENT_KEY_VALUE_KP_ENTER : HGUI_GUI_EVENT_KEY_VALUE_RETURN);
             hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
         }
         break;
@@ -535,6 +536,258 @@ LRESULT CALLBACK WindowProcedure (HWND hwnd, UINT message, WPARAM wParam, LPARAM
             hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
         }
         break;
+        case VK_CANCEL:
+        {
+            //Ctrl+Break
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_BREAK;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_BACK:
+        {
+            //退格键
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_BACKSPACE;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_TAB:
+        {
+            //制表键
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_TAB;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_CLEAR:
+        {
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_CLEAR;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_PAUSE:
+        {
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_PAUSE;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_SPACE:
+        {
+            //空格键
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_SPACE;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_SNAPSHOT:
+        {
+            //Print Screen键
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_PRINT;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_HELP:
+        {
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_HELP;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_APPS:
+        {
+            //菜单键
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_MENU;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_SLEEP:
+        {
+            //睡眠键
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_POWER;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_NUMLOCK:
+        {
+            //数字锁定键
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_NUMLOCK;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_CAPITAL:
+        {
+            //大写锁定键
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_CAPSLOCK;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_SCROLL:
+        {
+            //滚动锁定键
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_SCROLLOCK;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_SHIFT:
+        {
+            //右Shift键的扫描码为0x36
+            key.key_value = ((((lParam >> 16) & 0xFF) == 0x36) ? HGUI_GUI_EVENT_KEY_VALUE_RSHIFT : HGUI_GUI_EVENT_KEY_VALUE_LSHIFT);
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_LSHIFT:
+        {
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_LSHIFT;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_RSHIFT:
+        {
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_RSHIFT;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_CONTROL:
+        {
+            //右Ctrl键为扩展键
+            key.key_value = (((lParam & 0x01000000) != 0) ? HGUI_GUI_EVENT_KEY_VALUE_RCTRL : HGUI_GUI_EVENT_KEY_VALUE_LCTRL);
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_LCONTROL:
+        {
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_LCTRL;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_RCONTROL:
+        {
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_RCTRL;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_MENU:
+        {
+            //右Alt键为扩展键
+            key.key_value = (((lParam & 0x01000000) != 0) ? HGUI_GUI_EVENT_KEY_VALUE_RALT : HGUI_GUI_EVENT_KEY_VALUE_LALT);
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_LMENU:
+        {
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_LALT;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_RMENU:
+        {
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_RALT;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_LWIN:
+        {
+            //左Win键
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_LSUPER;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_RWIN:
+        {
+            //右Win键
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_RSUPER;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_OEM_1:
+        {
+            //;
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_SEMICOLON;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_OEM_PLUS:
+        {
+            //=
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_EQUALS;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_OEM_COMMA:
+        {
+            //,
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_COMMA;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_OEM_MINUS:
+        {
+            //-
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_MINUS;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_OEM_PERIOD:
+        {
+            //.
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_PERIOD;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_OEM_2:
+        {
+            // /
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_SLASH;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_OEM_3:
+        {
+            //`
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_BACKQUOTE;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_OEM_4:
+        {
+            //[
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_LEFTBRACKET;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_OEM_5:
+        {
+            //\
+
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_BACKSLASH;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_OEM_6:
+        {
+            //]
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_RIGHTBRACKET;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_OEM_7:
+        {
+            //'
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_QUOTE;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_OEM_102:
+        {
+            //某些键盘上额外的\键
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_BACKSLASH;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
+        case VK_F13:
+        case VK_F14:
+        case VK_F15:
+        {
+            key.key_value = HGUI_GUI_EVENT_KEY_VALUE_F1+wParam-VK_F1;
+            hgui_gui_event_key_emit(&key, hgui_driver_event_input_helper, &driver);
+        }
+        break;
         default:
         {
         }
@@ -549,16 +802,29 @@ LRESULT CALLBACK WindowProcedure (HWND hwnd, UINT message, WPARAM wParam, LPARAM
     return 0;
 }
 
-#elif defined(HAVE_SDL)
+#elif defined(HAVE_SDL) || defined(HAVE_SDL2) || defined(HAVE_SDL3)
+#if defined(HAVE_SDL3)
+#include <SDL3/SDL.h>
+#else
 #include <SDL.h>
 #include <SDL_version.h>
+#endif
 #ifdef WIN32
 #include <windows.h>
 #endif // WIN32
+//Emscripten的SDL兼容头文件使用SDL1接口,但是按键值采用SDL2编码
+#if SDL_VERSION_ATLEAST(3,0,0)
+#define HCPPGUI_SDL3 1
+#elif SDL_VERSION_ATLEAST(2,0,0)
+#define HCPPGUI_SDL2 1
+#else
+#define HCPPGUI_SDL1 1
+#endif
 hgui_driver &driver=*hgui_driver_default_get();
 static uint32_t sdl_keysym_convert(uint32_t keycode)
 {
-#if ((SDL_MAJOR_VERSION)>=1) && ((SDL_MINOR_VERSION)>2)
+//SDL 1.2的按键值已与HGUI兼容,无需转换;采用SDL2按键编码的实现(如Emscripten)需要转换
+#if SDL_VERSION_ATLEAST(1,3,0)
     uint32_t ret=keycode;
     switch(keycode)
     {
@@ -624,6 +890,9 @@ static uint32_t sdl_keysym_convert(uint32_t keycode)
     case SDLK_F10:
     case SDLK_F11:
     case SDLK_F12:
+    case SDLK_F13:
+    case SDLK_F14:
+    case SDLK_F15:
     {
         ret=HGUI_GUI_EVENT_KEY_VALUE_F1+keycode-SDLK_F1;
     }
@@ -682,6 +951,122 @@ static uint32_t sdl_keysym_convert(uint32_t keycode)
         ret = HGUI_GUI_EVENT_KEY_VALUE_KP_DIVIDE;
     }
     break;
+    case SDLK_KP_EQUALS:
+    case SDLK_KP_EQUALSAS400:
+    {
+        //小键盘 =
+        ret = HGUI_GUI_EVENT_KEY_VALUE_KP_EQUALS;
+    }
+    break;
+    case SDLK_PAUSE:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_PAUSE;
+    }
+    break;
+    case SDLK_CLEAR:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_CLEAR;
+    }
+    break;
+    case SDLK_PRINTSCREEN:
+    {
+        //Print Screen键
+        ret = HGUI_GUI_EVENT_KEY_VALUE_PRINT;
+    }
+    break;
+    case SDLK_SYSREQ:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_SYSREQ;
+    }
+    break;
+    case SDLK_CANCEL:
+    {
+        //Ctrl+Break
+        ret = HGUI_GUI_EVENT_KEY_VALUE_BREAK;
+    }
+    break;
+    case SDLK_HELP:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_HELP;
+    }
+    break;
+    case SDLK_APPLICATION:
+    case SDLK_MENU:
+    {
+        //菜单键
+        ret = HGUI_GUI_EVENT_KEY_VALUE_MENU;
+    }
+    break;
+    case SDLK_POWER:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_POWER;
+    }
+    break;
+    case SDLK_NUMLOCKCLEAR:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_NUMLOCK;
+    }
+    break;
+    case SDLK_CAPSLOCK:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_CAPSLOCK;
+    }
+    break;
+    case SDLK_SCROLLLOCK:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_SCROLLOCK;
+    }
+    break;
+    case SDLK_LSHIFT:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_LSHIFT;
+    }
+    break;
+    case SDLK_RSHIFT:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_RSHIFT;
+    }
+    break;
+    case SDLK_LCTRL:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_LCTRL;
+    }
+    break;
+    case SDLK_RCTRL:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_RCTRL;
+    }
+    break;
+    case SDLK_LALT:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_LALT;
+    }
+    break;
+    case SDLK_RALT:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_RALT;
+    }
+    break;
+    case SDLK_LGUI:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_LSUPER;
+    }
+    break;
+    case SDLK_RGUI:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_RSUPER;
+    }
+    break;
+    case SDLK_MODE:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_MODE;
+    }
+    break;
+    case SDLK_UNDO:
+    {
+        ret = HGUI_GUI_EVENT_KEY_VALUE_UNDO;
+    }
+    break;
     default:
     {
 
@@ -697,6 +1082,9 @@ static class HCPPGuiDriver
 {
     std::recursive_mutex m_lock;
     SDL_Surface *screen;
+#if defined(HCPPGUI_SDL2) || defined(HCPPGUI_SDL3)
+    SDL_Window *window;
+#endif
 public:
     bool fill_rectangle(hgui_driver_t *driver,size_t x,size_t y,size_t w,size_t h,hgui_pixel_t pixel)
     {
@@ -711,7 +1099,11 @@ public:
                     //每个像素都进行一次转换
                     hgui_pixel_t final_pixel=hgui_pixel_bits_get(pixel,i,j);
                     SDL_Rect fill_rect= {(Sint16)i,(Sint16)j,(Uint16)1,(Uint16)1};
+#if defined(HCPPGUI_SDL3)
+                    SDL_FillSurfaceRect(screen, &fill_rect, final_pixel.pixel_32_bits);
+#else
                     SDL_FillRect(screen, &fill_rect, final_pixel.pixel_32_bits);
+#endif
                 }
             }
             /*
@@ -734,6 +1126,47 @@ public:
     {
         (void)driver;
         std::lock_guard<std::recursive_mutex> lock(m_lock);
+#if defined(HCPPGUI_SDL3)
+        if((SDL_WasInit(SDL_INIT_VIDEO)&SDL_INIT_VIDEO)==0)
+        {
+            if(!SDL_Init(SDL_INIT_VIDEO))
+            {
+                return false;
+            }
+        }
+        if(window==NULL)
+        {
+            window=SDL_CreateWindow("",320,240,0);
+            if(window==NULL)
+            {
+                return false;
+            }
+        }
+        if(screen==NULL)
+        {
+            screen=SDL_GetWindowSurface(window);
+        }
+#elif defined(HCPPGUI_SDL2)
+        if((SDL_WasInit(SDL_INIT_EVERYTHING)&SDL_INIT_VIDEO)==0)
+        {
+            if(SDL_Init(SDL_INIT_EVERYTHING)<0)
+            {
+                return false;
+            }
+        }
+        if(window==NULL)
+        {
+            window=SDL_CreateWindow("",SDL_WINDOWPOS_UNDEFINED,SDL_WINDOWPOS_UNDEFINED,320,240,SDL_WINDOW_SHOWN);
+            if(window==NULL)
+            {
+                return false;
+            }
+        }
+        if(screen==NULL)
+        {
+            screen=SDL_GetWindowSurface(window);
+        }
+#else
         if((SDL_WasInit(SDL_INIT_EVERYTHING)&SDL_INIT_VIDEO)==0)
         {
             if(SDL_Init(SDL_INIT_EVERYTHING)<0)
@@ -746,6 +1179,7 @@ public:
             screen=SDL_SetVideoMode(320,240,32,SDL_HWSURFACE);
             SDL_WM_SetCaption("","sdl");
         }
+#endif
 
         if(screen==NULL)
         {
@@ -801,6 +1235,19 @@ public:
         }
         if(need_resize)
         {
+#if defined(HCPPGUI_SDL2) || defined(HCPPGUI_SDL3)
+            if(window!=NULL)
+            {
+                SDL_SetWindowSize(window,(int)(*w),(int)(*h));
+#if defined(HCPPGUI_SDL3) && SDL_VERSION_ATLEAST(3,2,0)
+                //等待窗口大小变更完成
+                SDL_SyncWindow(window);
+#endif
+                //窗口大小改变后需要重新获取窗口表面
+                screen=SDL_GetWindowSurface(window);
+                ret=true;
+            }
+#else
             if(screen!=NULL)
             {
                 SDL_FreeSurface(screen);
@@ -809,7 +1256,21 @@ public:
                 SDL_WM_SetCaption("","sdl");
                 ret=true;
             }
+#endif
         }
+
+        if(screen==NULL)
+        {
+            return false;
+        }
+
+#if defined(HCPPGUI_SDL2) || defined(HCPPGUI_SDL3)
+        if(need_resize && (screen->w!=(*w) || screen->h!=(*h)))
+        {
+            //窗口大小变更可能尚未生效,此时返回请求的大小,窗口表面将在update中重新获取
+            return ret;
+        }
+#endif
 
         (*w)=screen->w;
         (*h)=screen->h;
@@ -836,6 +1297,60 @@ public:
             {
                 switch(event.type)
                 {
+#if defined(HCPPGUI_SDL3)
+                case SDL_EVENT_QUIT:
+                case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+                {
+                    screen=NULL;
+                }
+                break;
+                case SDL_EVENT_WINDOW_RESIZED:
+                case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+                {
+                    if(window!=NULL)
+                    {
+                        screen=SDL_GetWindowSurface(window);
+                    }
+                }
+                break;
+                case SDL_EVENT_KEY_DOWN:
+                case SDL_EVENT_KEY_UP:
+                {
+                    SDL_KeyboardEvent *key = (SDL_KeyboardEvent*)&event;
+                    hgui_gui_event_key_t hkey= {0};
+                    hkey.key_value=sdl_keysym_convert((uint32_t)key->key);
+                    hkey.key_mode=key->mod;
+                    hkey.key_press_or_release=((event.type==SDL_EVENT_KEY_DOWN)?1:0);
+                    hgui_gui_event_key_emit(&hkey,hgui_driver_event_input_helper,driver);
+                }
+                break;
+#elif defined(HCPPGUI_SDL2)
+                case SDL_QUIT:
+                {
+                    screen=NULL;
+                }
+                break;
+                case SDL_WINDOWEVENT:
+                {
+                    if(event.window.event==SDL_WINDOWEVENT_SIZE_CHANGED && window!=NULL)
+                    {
+                        //窗口大小改变后需要重新获取窗口表面
+                        screen=SDL_GetWindowSurface(window);
+                    }
+                }
+                break;
+                case SDL_KEYDOWN:
+                case SDL_KEYUP:
+                {
+                    SDL_KeyboardEvent *key = (SDL_KeyboardEvent*)&event;
+                    hgui_gui_event_key_t hkey= {0};
+                    hkey.key_value=sdl_keysym_convert((uint32_t)key->keysym.sym);
+                    hkey.key_mode=key->keysym.mod;
+                    hkey.key_press_or_release=((event.type==SDL_KEYDOWN)?1:0);
+                    hgui_gui_event_key_emit(&hkey,hgui_driver_event_input_helper,driver);
+                }
+                break;
+#else
                 case SDL_QUIT:
                 {
                     screen=NULL;
@@ -852,6 +1367,7 @@ public:
                     hgui_gui_event_key_emit(&hkey,hgui_driver_event_input_helper,driver);
                 }
                 break;
+#endif
                 default:
                 {
 
@@ -863,7 +1379,14 @@ public:
 
         if(screen!=NULL)
         {
+#if defined(HCPPGUI_SDL2) || defined(HCPPGUI_SDL3)
+            if(window!=NULL)
+            {
+                SDL_UpdateWindowSurface(window);
+            }
+#else
             SDL_Flip(screen);
+#endif
         }
 
         return true;
@@ -879,6 +1402,9 @@ public:
         return obj.is_ok(driver);
     }
     HCPPGuiDriver():screen(NULL)
+#if defined(HCPPGUI_SDL2) || defined(HCPPGUI_SDL3)
+        ,window(NULL)
+#endif
     {
         driver.usr=this;
         driver.fill_rectangle=g_fill_rectangle;
@@ -886,7 +1412,7 @@ public:
         driver.resize=g_resize;
         driver.is_ok=g_is_ok;
         driver.pixel_mode = g_pixel_mode;
-#ifdef WIN32
+#if defined(WIN32) && !defined(HCPPGUI_SDL2) && !defined(HCPPGUI_SDL3)
 #ifndef __CYGWIN__
         SDL_SetModuleHandle(GetModuleHandle(NULL));
 #endif // __CYGWIN__
@@ -895,11 +1421,21 @@ public:
     ~HCPPGuiDriver()
     {
         std::lock_guard<std::recursive_mutex> lock(m_lock);
+#if defined(HCPPGUI_SDL2) || defined(HCPPGUI_SDL3)
+        if(window!=NULL)
+        {
+            SDL_DestroyWindow(window);
+            window=NULL;
+        }
+        //窗口表面由SDL管理,无需释放
+        screen=NULL;
+#else
         if(screen!=NULL)
         {
             SDL_FreeSurface(screen);
         }
         screen=NULL;
+#endif
         SDL_Quit();
     }
 } g_HCPPGuiDriver;
@@ -917,3 +1453,18 @@ void *HCPPGuiInit(void)
 }
 
 #endif // WIN32
+
+HCPPGuiBackend HCPPGuiBackendType(void)
+{
+#if defined(HCPPGUI_SDL3)
+    return HCPPGUI_BACKEND_SDL3;
+#elif defined(HCPPGUI_SDL2)
+    return HCPPGUI_BACKEND_SDL2;
+#elif defined(HCPPGUI_SDL1)
+    return HCPPGUI_BACKEND_SDL1;
+#elif defined(WIN32)
+    return HCPPGUI_BACKEND_WIN32;
+#else
+    return HCPPGUI_BACKEND_NONE;
+#endif
+}

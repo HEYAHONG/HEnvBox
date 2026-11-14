@@ -2,7 +2,7 @@
 add_custom_target(hsimulator_tools)
 
 
-if(WXWIDGETS_FOUND)
+if(wxWidgets_FOUND)
     #添加hsimulatortools工具构建
     add_custom_target(hsimulatortools_tool  ${CMAKE_COMMAND} -E make_directory hsimulatortools && ${CMAKE_COMMAND} -DHTOOLS_INSTALL_DIR=${HTOOLS_INSTALL_DIR}  -S ${CMAKE_CURRENT_SOURCE_DIR}/hsimulatortools/ -B hsimulatortools && ${CMAKE_COMMAND} --build hsimulatortools -t install
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/
@@ -29,6 +29,14 @@ add_custom_target(hmini-rv32imav2_tool  ${CMAKE_COMMAND} -E make_directory hmini
     USES_TERMINAL)
 add_dependencies(hsimulator_tools hmini-rv32imav2_tool)
 message(STATUS "Enable hmini-rv32imav2_tool!" )
+
+
+#添加hmini-riscv工具构建
+add_custom_target(hmini-riscv_tool  ${CMAKE_COMMAND} -E make_directory hmini-riscv && ${CMAKE_COMMAND} -DHTOOLS_INSTALL_DIR=${HTOOLS_INSTALL_DIR}  -S ${CMAKE_CURRENT_SOURCE_DIR}/hmini-riscv/ -B hmini-riscv && ${CMAKE_COMMAND} --build hmini-riscv -t install
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/
+    USES_TERMINAL)
+add_dependencies(hsimulator_tools hmini-riscv_tool)
+message(STATUS "Enable hmini-riscv_tool!" )
 
 
 #添加hmini-mcs51工具构建

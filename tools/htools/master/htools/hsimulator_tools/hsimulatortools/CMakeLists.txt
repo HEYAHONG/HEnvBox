@@ -79,11 +79,20 @@ FIND_PACKAGE(Threads REQUIRED)
 TARGET_LINK_LIBRARIES(${PROJECT_NAME}  ${CMAKE_THREAD_LIBS_INIT})
 
 if(WIN32)
-    find_package(wxWidgets 3.2.0 REQUIRED core base adv aui stc webview html gl richtext )
+    # Prefer the CMake config package installed by vcpkg's wxWidgets 3.3;
+    # fall back to module-mode FindwxWidgets for other installations.
+    find_package(wxWidgets 3.2.0 CONFIG QUIET COMPONENTS
+        core base adv aui stc webview html gl richtext)
+    if(NOT wxWidgets_FOUND)
+        find_package(wxWidgets 3.2.0 REQUIRED COMPONENTS
+            core base adv aui stc webview html gl richtext)
+    endif()
 else()
-    find_package(wxWidgets 3.2.0 REQUIRED all)
+    find_package(wxWidgets 3.2.0 REQUIRED COMPONENTS all)
 endif()
-include(${wxWidgets_USE_FILE})
+if(wxWidgets_USE_FILE)
+    include(${wxWidgets_USE_FILE})
+endif()
 target_link_libraries(${PROJECT_NAME} ${wxWidgets_LIBRARIES})
 
 include(FindPkgConfig)
@@ -110,6 +119,21 @@ target_link_libraries(${PROJECT_NAME} ${PROJECT_NAME}_rvvm_static)
 add_executable(${PROJECT_NAME}_rvvm_cli ${CMAKE_CURRENT_LIST_DIR}/../../common/3rdparty/rvvm/src/main.c $<TARGET_OBJECTS:rvvm_objlib>)
 target_link_libraries(${PROJECT_NAME}_rvvm_cli PRIVATE rvvm_common)
 set_target_properties(${PROJECT_NAME}_rvvm_cli PROPERTIES OUTPUT_NAME ${PROJECT_NAME}_rvvm)
+
+if(MSVC)
+    # wxWidgets' UsewxWidgets.cmake adds UNICODE/_UNICODE at directory scope,
+    # so they also leak into the RVVM sources. Newer Windows SDKs only declare
+    # the ANSI GetEnvironmentStringsA when UNICODE is undefined; otherwise MSVC
+    # generates an implicit cdecl reference which cannot be resolved on 32-bit
+    # builds (the exported Win32 symbol uses __stdcall decoration). Build RVVM
+    # as an ANSI application by undefining the macros on the RVVM targets only.
+    foreach(_rvvm_target rvvm_objlib ${PROJECT_NAME}_rvvm_static ${PROJECT_NAME}_rvvm_cli)
+        if(TARGET ${_rvvm_target})
+            target_compile_options(${_rvvm_target} PRIVATE /UUNICODE /U_UNICODE)
+        endif()
+    endforeach()
+    unset(_rvvm_target)
+endif()
 
 
 include(GNUInstallDirs)

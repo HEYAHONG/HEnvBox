@@ -82,8 +82,14 @@ echo "#include \"string.h\"" >>${filename}
 echo "#include \"setjmp.h\"" >>${filename}
 echo "#include \"ctype.h\"" >>${filename}
 echo "#include \"time.h\"" >>${filename}
+echo "#ifdef _MSC_VER" >>${filename}
+echo "static const int hruntime_libc_symbol_is_msvc=1;" >>${filename}
+echo "#endif // _MSC_VER" >>${filename}
 echo -e "HDEFAULTS_ZI_ATTRIBUTE\nstatic const hruntime_symbol_t hruntime_libc_symbol[]=" >>${filename}
 echo "{" >>${filename}
+echo "#ifdef _MSC_VER" >>${filename}
+echo "    {hdefaults_str(hruntime_libc_symbol_is_msvc),(uintptr_t)&hruntime_libc_symbol_is_msvc}," >>${filename}
+echo "#endif // _MSC_VER" >>${filename}
 
 symbol=""
 
@@ -140,9 +146,18 @@ done
 #去重
 libc_symbol=$(echo ${libc_symbol} | tr ' ' '\n ' | sort | uniq)
 
+#读取MSVC排除符号表，符合表格的符号使用宏定义包围，非MSVC启用
+symbol_exclude_msvc=$(cat libc_symbol.exclude.msvc.list)
+
 #输出符号
 for symbol in $(echo ${libc_symbol}); do
-	echo "{hdefaults_str(${symbol}),(uintptr_t)&${symbol}}," >>${filename}
+	if [ -n "$(echo ${symbol_exclude_msvc} | grep -w $symbol)" ]; then
+		echo "#ifndef _MSC_VER" >>${filename}
+		echo "    {hdefaults_str(${symbol}),(uintptr_t)&${symbol}}," >>${filename}
+		echo "#endif // _MSC_VER" >>${filename}
+	else
+		echo "    {hdefaults_str(${symbol}),(uintptr_t)&${symbol}}," >>${filename}
+	fi
 done
 
 #文件结束

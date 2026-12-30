@@ -4,6 +4,10 @@
 
 若本目录的子目录包含CMakeLists.txt,将会被自动加入。
 
+**注意：**
+
+- **基于CMake的测试主要放在单元测试中，本目录主要存放测试所需资源**
+
 # 编译
 
 确保安装好编译环境（编译器+CMake+Ninja/Make/NMake)。
@@ -33,6 +37,10 @@ cmake --build .
 # Android
 
 Android测试见目录[Android](Android)。Android测试项目需要Android Studio及最新的Android SDK,一般情况不与其它平台通用。
+
+# emscripten
+
+WASM测试见[emscripten](emscripten)。一般情况不与其它平台通用。
 
 # SoftPLC
 

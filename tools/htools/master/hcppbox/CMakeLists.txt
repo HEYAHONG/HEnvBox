@@ -15,13 +15,13 @@ target_include_directories(HCppBox PUBLIC ./ )
 find_package(Threads REQUIRED)
 target_link_libraries(HCppBox  ${CMAKE_THREAD_LIBS_INIT})
 
-#链接ws2_32库
+#链接Windows系统库
 if(WIN32)
-    target_link_libraries(HCppBox ws2_32)
+    target_link_libraries(HCppBox ws2_32 winmm gdi32 user32)
 endif()
 
 if(CYGWIN)
-    target_link_libraries(HCppBox ws2_32 gdi32)
+    target_link_libraries(HCppBox ws2_32 winmm gdi32 user32)
 endif()
 
 if(DEFINED ENV{HCPPBOX_USE_PURE_CPLUSPLUS})
@@ -78,6 +78,12 @@ else()
     set(CMAKE_C_LINK_LIBRARY_USING_load_archive_SUPPORTED FALSE)
 endif()
 
+#C++链接语言同样启用load_archive特性(单元测试等C++目标需要)
+set(CMAKE_CXX_LINK_LIBRARY_USING_load_archive_SUPPORTED ${CMAKE_C_LINK_LIBRARY_USING_load_archive_SUPPORTED})
+if(CMAKE_C_LINK_LIBRARY_USING_load_archive_SUPPORTED)
+    set(CMAKE_CXX_LINK_LIBRARY_USING_load_archive ${CMAKE_C_LINK_LIBRARY_USING_load_archive})
+endif()
+
 
 #启用HCppBox
 function(hcppbox_enable targetname)
@@ -88,3 +94,8 @@ function(hcppbox_enable targetname)
     endif()
     target_compile_definitions(${targetname} PUBLIC HCPPBOX_ENABLE=1)
 endfunction()
+
+#添加单元测试(仅在启用测试且unittest目录存在时添加)
+if(CMAKE_TESTING_ENABLED AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/unittest")
+    add_subdirectory(unittest)
+endif()

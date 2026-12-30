@@ -15,6 +15,9 @@ endif()
 
 project(test C CXX ASM)
 
+#启用测试,使各组件通过add_test注册的测试可被ctest发现
+enable_testing()
+
 # 交叉编译时不使用 pkg-config 查找软件包：置空 PKG_CONFIG_EXECUTABLE 后，
 # FindPkgConfig 不会搜索宿主机上的 pkg-config，pkg_check_modules() 均返回
 # 未找到，避免把宿主机（native）的库误用于交叉编译目标。
@@ -24,13 +27,36 @@ if(CMAKE_CROSSCOMPILING)
     message(STATUS "Cross compiling: pkg-config is disabled")
 endif()
 
-add_compile_definitions(-DHRUNTIME_USING_SYMBOL_TABLE=1 )
+add_compile_definitions(HRUNTIME_USING_SYMBOL_TABLE=1 )
+
+if(CYGWIN OR MSYS)
+    add_compile_definitions( _GNU_SOURCE=1 )
+endif()
 
 #设定HRC文件系统目录为fs
 set(HRC_FS_ROOT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/fs/)
 
+#hbox单元测试需要RC资源时使用test/fs
+set(HBOX_UNITTEST_WITH_RC ON)
+
 #包含库文件
 add_subdirectory(../ HCppBox)
+
+#非交叉编译时将hbox/hrc/hcppbox的测试执行目标加入all目标
+#交叉编译时测试程序可能无法在宿主机运行,因此不将ctest执行加入all
+#本地若希望“先构建、再单独并行跑ctest”，可设置 -DHBOX_UNITTEST_CTEST_IN_ALL=OFF 避免构建期重复执行测试。
+if(NOT CMAKE_CROSSCOMPILING)
+    if(NOT DEFINED HBOX_UNITTEST_CTEST_IN_ALL)
+        set(HBOX_UNITTEST_CTEST_IN_ALL ON)
+    endif()
+    if(HBOX_UNITTEST_CTEST_IN_ALL)
+        foreach(HBOX_UNITTEST_CTEST_TARGET hbox_ctest hrc_ctest hcppbox_ctest)
+            if(TARGET ${HBOX_UNITTEST_CTEST_TARGET})
+                set_target_properties(${HBOX_UNITTEST_CTEST_TARGET} PROPERTIES EXCLUDE_FROM_ALL FALSE)
+            endif()
+        endforeach()
+    endif()
+endif()
 
 if(MSVC)
     add_compile_options(-utf-8 )

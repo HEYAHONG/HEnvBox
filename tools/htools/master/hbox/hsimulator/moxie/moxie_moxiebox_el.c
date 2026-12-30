@@ -9,7 +9,6 @@
 #include "moxie_moxiebox_el.h"
 #include "hdefaults.h"
 #include "stdio.h"
-#include "errno.h"
 
 #define HS_MOXIE_MOXIEBOX_EL_DESC_SIZE (8+HS_MOXIE_MOXIEBOX_EL_TAG_SIZE)
 
@@ -199,7 +198,7 @@ static int hs_moxie_moxiebox_el_fd_close(hs_moxie_moxiebox_el_t *machine,uint32_
 {
     if(machine==NULL)
     {
-        return -EBADF;
+        return -HEBADF;
     }
     /*
      * 标准流不关闭主机文件描述符，保持可直接使用。
@@ -210,14 +209,14 @@ static int hs_moxie_moxiebox_el_fd_close(hs_moxie_moxiebox_el_t *machine,uint32_
     }
     if(guest_fd>=HS_MOXIE_MOXIEBOX_EL_MAX_FD || machine->fd_table[guest_fd].host_fd<0)
     {
-        return -EBADF;
+        return -HEBADF;
     }
     int ret=0;
     if(machine->fd_table[guest_fd].owned)
     {
         if(hclose(machine->fd_table[guest_fd].host_fd)<0)
         {
-            ret=-(errno?errno:EIO);
+            ret=-(herrno?herrno:HEIO);
         }
     }
     machine->fd_table[guest_fd].host_fd=-1;
@@ -766,7 +765,7 @@ static bool hs_moxie_moxiebox_el_sys_mmap(hs_moxie_moxiebox_el_t *machine)
        prot==0 ||
        (flags&(HS_MOXIE_MOXIEBOX_MAP_SHARED|HS_MOXIE_MOXIEBOX_MAP_PRIVATE))==0)
     {
-        machine->regs[2]=(uint32_t)(-EINVAL);
+        machine->regs[2]=(uint32_t)(-HEINVAL);
         return true;
     }
 
@@ -778,12 +777,12 @@ static bool hs_moxie_moxiebox_el_sys_mmap(hs_moxie_moxiebox_el_t *machine)
         fildes=hs_moxie_moxiebox_el_fd_host(machine,machine->regs[6]);
         if(fildes<0)
         {
-            machine->regs[2]=(uint32_t)(-EBADF);
+            machine->regs[2]=(uint32_t)(-HEBADF);
             return true;
         }
         if((offset&(HS_MOXIE_MOXIEBOX_EL_PAGE_SIZE-1))!=0)
         {
-            machine->regs[2]=(uint32_t)(-EINVAL);
+            machine->regs[2]=(uint32_t)(-HEINVAL);
             return true;
         }
     }
@@ -794,14 +793,14 @@ static bool hs_moxie_moxiebox_el_sys_mmap(hs_moxie_moxiebox_el_t *machine)
                      fildes,offset);
     if(host==HMMAN_MAP_FAILED)
     {
-        machine->regs[2]=(uint32_t)(-ENOMEM);
+        machine->regs[2]=(uint32_t)(-HENOMEM);
         return true;
     }
 
     uint32_t guest=(machine->heap_next+(uint32_t)HS_MOXIE_MOXIEBOX_EL_PAGE_SIZE-1)&(~((uint32_t)HS_MOXIE_MOXIEBOX_EL_PAGE_SIZE-1));
     if((uint64_t)guest+length > 0x100000000ULL)
     {
-        machine->regs[2]=(uint32_t)(-ENOMEM);
+        machine->regs[2]=(uint32_t)(-HENOMEM);
         return true;
     }
 
@@ -809,7 +808,7 @@ static bool hs_moxie_moxiebox_el_sys_mmap(hs_moxie_moxiebox_el_t *machine)
     snprintf(name,sizeof(name),"heap%u",(unsigned int)machine->heap_count);
     if(!hs_moxie_moxiebox_el_memory_add(machine,guest,length,(uint8_t *)host,false,true,NULL,NULL,NULL,name))
     {
-        machine->regs[2]=(uint32_t)(-ENOMEM);
+        machine->regs[2]=(uint32_t)(-HENOMEM);
         return true;
     }
     machine->heap_count++;
@@ -828,14 +827,14 @@ static int hs_moxie_moxiebox_el_copy_guest_string(hs_moxie_moxiebox_el_t *machin
 {
     if(buffer==NULL || buffer_size==0)
     {
-        return -EINVAL;
+        return -HEINVAL;
     }
     for(size_t i=0;i+1<buffer_size;i++)
     {
         uint8_t ch=0;
         if(!hs_moxie_moxiebox_el_memory_read(machine,address+(uint32_t)i,&ch,1))
         {
-            return -EFAULT;
+            return -HEFAULT;
         }
         buffer[i]=(char)ch;
         if(ch==0)
@@ -844,7 +843,7 @@ static int hs_moxie_moxiebox_el_copy_guest_string(hs_moxie_moxiebox_el_t *machin
         }
     }
     buffer[buffer_size-1]=0;
-    return -ENAMETOOLONG;
+    return -HENAMETOOLONG;
 }
 
 static const char *hs_moxie_moxiebox_el_guest_string(hs_moxie_moxiebox_el_t *machine,uint32_t address,char *fallback,size_t fallback_size,int *err)
@@ -919,6 +918,40 @@ static int hs_moxie_moxiebox_el_open_flags(uint32_t flags)
     return ret;
 }
 
+static uint32_t hs_moxie_moxiebox_el_open_flags_to_guest(int flags)
+{
+    uint32_t ret=HS_MOXIE_MOXIEBOX_OPEN_RDONLY;
+    switch(flags&O_ACCMODE)
+    {
+    case O_WRONLY:
+        ret=HS_MOXIE_MOXIEBOX_OPEN_WRONLY;
+        break;
+    case O_RDWR:
+        ret=HS_MOXIE_MOXIEBOX_OPEN_RDWR;
+        break;
+    default:
+        ret=HS_MOXIE_MOXIEBOX_OPEN_RDONLY;
+        break;
+    }
+    if((flags&O_CREAT)!=0) ret|=HS_MOXIE_MOXIEBOX_OPEN_CREAT;
+    if((flags&O_EXCL)!=0) ret|=HS_MOXIE_MOXIEBOX_OPEN_EXCL;
+    if((flags&O_NOCTTY)!=0) ret|=HS_MOXIE_MOXIEBOX_OPEN_NOCTTY;
+    if((flags&O_TRUNC)!=0) ret|=HS_MOXIE_MOXIEBOX_OPEN_TRUNC;
+    if((flags&O_APPEND)!=0) ret|=HS_MOXIE_MOXIEBOX_OPEN_APPEND;
+    if((flags&O_NONBLOCK)!=0) ret|=HS_MOXIE_MOXIEBOX_OPEN_NONBLOCK;
+    if((flags&O_DSYNC)!=0) ret|=HS_MOXIE_MOXIEBOX_OPEN_DSYNC;
+    if((flags&O_DIRECT)!=0) ret|=HS_MOXIE_MOXIEBOX_OPEN_DIRECT;
+    if((flags&O_LARGEFILE)!=0) ret|=HS_MOXIE_MOXIEBOX_OPEN_LARGEFILE;
+    if((flags&O_DIRECTORY)!=0) ret|=HS_MOXIE_MOXIEBOX_OPEN_DIRECTORY;
+    if((flags&O_NOFOLLOW)!=0) ret|=HS_MOXIE_MOXIEBOX_OPEN_NOFOLLOW;
+    if((flags&O_NOATIME)!=0) ret|=HS_MOXIE_MOXIEBOX_OPEN_NOATIME;
+    if((flags&O_CLOEXEC)!=0) ret|=HS_MOXIE_MOXIEBOX_OPEN_CLOEXEC;
+    if((flags&O_SYNC)!=0) ret|=HS_MOXIE_MOXIEBOX_OPEN_SYNC;
+    if((flags&O_PATH)!=0) ret|=HS_MOXIE_MOXIEBOX_OPEN_PATH;
+    if((flags&O_TMPFILE)!=0) ret|=HS_MOXIE_MOXIEBOX_OPEN_TMPFILE;
+    return ret;
+}
+
 static int hs_moxie_moxiebox_el_lseek_whence(uint32_t whence)
 {
     switch(whence)
@@ -949,7 +982,7 @@ static bool hs_moxie_moxiebox_el_sys_read(hs_moxie_moxiebox_el_t *machine)
     int fd=hs_moxie_moxiebox_el_fd_host(machine,guest_fd);
     if(fd<0)
     {
-        return hs_moxie_moxiebox_el_syscall_error(machine,EBADF);
+        return hs_moxie_moxiebox_el_syscall_error(machine,HEBADF);
     }
     void *host_buffer=hs_moxie_moxiebox_el_memory_to_host(machine,address,count,true);
     if(host_buffer!=NULL)
@@ -957,7 +990,7 @@ static bool hs_moxie_moxiebox_el_sys_read(hs_moxie_moxiebox_el_t *machine)
         hread_ssize_t n=hread(fd,host_buffer,count);
         if(n<0)
         {
-            return hs_moxie_moxiebox_el_syscall_error(machine,errno?errno:EIO);
+            return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
         }
         machine->regs[2]=(uint32_t)n;
         return true;
@@ -976,7 +1009,7 @@ static bool hs_moxie_moxiebox_el_sys_read(hs_moxie_moxiebox_el_t *machine)
         {
             if(done==0)
             {
-                return hs_moxie_moxiebox_el_syscall_error(machine,errno?errno:EIO);
+                return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
             }
             break;
         }
@@ -987,7 +1020,7 @@ static bool hs_moxie_moxiebox_el_sys_read(hs_moxie_moxiebox_el_t *machine)
         size_t write_len=(size_t)n;
         if(!hs_moxie_moxiebox_el_memory_write(machine,address+done,buffer,write_len))
         {
-            return hs_moxie_moxiebox_el_syscall_error(machine,EFAULT);
+            return hs_moxie_moxiebox_el_syscall_error(machine,HEFAULT);
         }
         done+=(uint32_t)write_len;
         if(write_len<chunk)
@@ -1007,7 +1040,7 @@ static bool hs_moxie_moxiebox_el_sys_write(hs_moxie_moxiebox_el_t *machine)
     int fd=hs_moxie_moxiebox_el_fd_host(machine,guest_fd);
     if(fd<0)
     {
-        return hs_moxie_moxiebox_el_syscall_error(machine,EBADF);
+        return hs_moxie_moxiebox_el_syscall_error(machine,HEBADF);
     }
     void *host_buffer=hs_moxie_moxiebox_el_memory_to_host(machine,address,count,false);
     if(host_buffer!=NULL)
@@ -1015,7 +1048,7 @@ static bool hs_moxie_moxiebox_el_sys_write(hs_moxie_moxiebox_el_t *machine)
         hwrite_ssize_t n=hwrite(fd,host_buffer,count);
         if(n<0)
         {
-            return hs_moxie_moxiebox_el_syscall_error(machine,errno?errno:EIO);
+            return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
         }
         machine->regs[2]=(uint32_t)n;
         return true;
@@ -1031,14 +1064,14 @@ static bool hs_moxie_moxiebox_el_sys_write(hs_moxie_moxiebox_el_t *machine)
         }
         if(!hs_moxie_moxiebox_el_memory_read(machine,address+done,buffer,chunk))
         {
-            return hs_moxie_moxiebox_el_syscall_error(machine,EFAULT);
+            return hs_moxie_moxiebox_el_syscall_error(machine,HEFAULT);
         }
         hwrite_ssize_t n=hwrite(fd,buffer,chunk);
         if(n<0)
         {
             if(done==0)
             {
-                return hs_moxie_moxiebox_el_syscall_error(machine,errno?errno:EIO);
+                return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
             }
             break;
         }
@@ -1063,18 +1096,53 @@ static bool hs_moxie_moxiebox_el_sys_open(hs_moxie_moxiebox_el_t *machine)
     const char *path=hs_moxie_moxiebox_el_guest_string(machine,machine->regs[2],path_buffer,sizeof(path_buffer),&err);
     if(path==NULL)
     {
-        return hs_moxie_moxiebox_el_syscall_error(machine,err?(-err):EFAULT);
+        return hs_moxie_moxiebox_el_syscall_error(machine,err?(-err):HEFAULT);
     }
     int host_fd=hopen(path,hs_moxie_moxiebox_el_open_flags(machine->regs[3]),(unsigned int)machine->regs[4]);
     if(host_fd<0)
     {
-        return hs_moxie_moxiebox_el_syscall_error(machine,errno?errno:EIO);
+        return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
     }
     int guest_fd=hs_moxie_moxiebox_el_fd_alloc(machine,host_fd);
     if(guest_fd<0)
     {
         hclose(host_fd);
-        return hs_moxie_moxiebox_el_syscall_error(machine,EMFILE);
+        return hs_moxie_moxiebox_el_syscall_error(machine,HEMFILE);
+    }
+    machine->regs[2]=(uint32_t)guest_fd;
+    return true;
+}
+
+static bool hs_moxie_moxiebox_el_sys_openat(hs_moxie_moxiebox_el_t *machine)
+{
+    char path_buffer[HS_MOXIE_MOXIEBOX_EL_PATH_MAX];
+    int err=0;
+    const char *path=hs_moxie_moxiebox_el_guest_string(machine,machine->regs[3],path_buffer,sizeof(path_buffer),&err);
+    if(path==NULL)
+    {
+        return hs_moxie_moxiebox_el_syscall_error(machine,err?(-err):HEFAULT);
+    }
+
+    int host_dirfd=(int)(int32_t)machine->regs[2];
+    if(host_dirfd!=-100 && host_dirfd>=0)
+    {
+        host_dirfd=hs_moxie_moxiebox_el_fd_host(machine,machine->regs[2]);
+        if(host_dirfd<0)
+        {
+            return hs_moxie_moxiebox_el_syscall_error(machine,HEBADF);
+        }
+    }
+
+    int host_fd=hopenat(host_dirfd,path,hs_moxie_moxiebox_el_open_flags(machine->regs[4]),(unsigned int)machine->regs[5]);
+    if(host_fd<0)
+    {
+        return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
+    }
+    int guest_fd=hs_moxie_moxiebox_el_fd_alloc(machine,host_fd);
+    if(guest_fd<0)
+    {
+        hclose(host_fd);
+        return hs_moxie_moxiebox_el_syscall_error(machine,HEMFILE);
     }
     machine->regs[2]=(uint32_t)guest_fd;
     return true;
@@ -1096,12 +1164,170 @@ static bool hs_moxie_moxiebox_el_sys_lseek(hs_moxie_moxiebox_el_t *machine)
     int fd=hs_moxie_moxiebox_el_fd_host(machine,machine->regs[2]);
     if(fd<0)
     {
-        return hs_moxie_moxiebox_el_syscall_error(machine,EBADF);
+        return hs_moxie_moxiebox_el_syscall_error(machine,HEBADF);
     }
     hlseek_off_t ret=hlseek(fd,(int32_t)machine->regs[3],hs_moxie_moxiebox_el_lseek_whence(machine->regs[4]));
     if(ret<0)
     {
-        return hs_moxie_moxiebox_el_syscall_error(machine,errno?errno:EIO);
+        return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
+    }
+    machine->regs[2]=(uint32_t)ret;
+    return true;
+}
+
+static bool hs_moxie_moxiebox_el_sys_fcntl(hs_moxie_moxiebox_el_t *machine)
+{
+    int fd=hs_moxie_moxiebox_el_fd_host(machine,machine->regs[2]);
+    if(fd<0)
+    {
+        return hs_moxie_moxiebox_el_syscall_error(machine,HEBADF);
+    }
+
+    uint32_t cmd=machine->regs[3];
+    uint32_t arg=machine->regs[4];
+    int ret=-1;
+
+    switch(cmd)
+    {
+    case HS_MOXIE_MOXIEBOX_FCNTL_F_DUPFD:
+    case HS_MOXIE_MOXIEBOX_FCNTL_F_DUPFD_CLOEXEC:
+    {
+        int host_fd=hfcntl(fd,F_DUPFD,(int)arg);
+        if(host_fd<0)
+        {
+            return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
+        }
+#ifdef FD_CLOEXEC
+        if(cmd==HS_MOXIE_MOXIEBOX_FCNTL_F_DUPFD_CLOEXEC)
+        {
+            if(hfcntl(host_fd,F_SETFD,FD_CLOEXEC)<0)
+            {
+                hclose(host_fd);
+                return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
+            }
+        }
+#endif
+        int guest_fd=hs_moxie_moxiebox_el_fd_alloc(machine,host_fd);
+        if(guest_fd<0)
+        {
+            hclose(host_fd);
+            return hs_moxie_moxiebox_el_syscall_error(machine,HEMFILE);
+        }
+        machine->regs[2]=(uint32_t)guest_fd;
+        return true;
+    }
+    case HS_MOXIE_MOXIEBOX_FCNTL_F_GETFD:
+    {
+        ret=hfcntl(fd,F_GETFD);
+        if(ret>=0)
+        {
+            uint32_t guest_flags=0;
+#ifdef FD_CLOEXEC
+            if((ret&FD_CLOEXEC)!=0)
+            {
+                guest_flags|=HS_MOXIE_MOXIEBOX_FD_CLOEXEC;
+            }
+#endif
+            machine->regs[2]=guest_flags;
+            return true;
+        }
+    }
+    break;
+    case HS_MOXIE_MOXIEBOX_FCNTL_F_SETFD:
+    {
+        int host_flags=0;
+#ifdef FD_CLOEXEC
+        if((arg&HS_MOXIE_MOXIEBOX_FD_CLOEXEC)!=0)
+        {
+            host_flags|=FD_CLOEXEC;
+        }
+#else
+        (void)arg;
+#endif
+        ret=hfcntl(fd,F_SETFD,host_flags);
+    }
+    break;
+    case HS_MOXIE_MOXIEBOX_FCNTL_F_GETFL:
+    {
+        ret=hfcntl(fd,F_GETFL);
+        if(ret>=0)
+        {
+            machine->regs[2]=hs_moxie_moxiebox_el_open_flags_to_guest(ret);
+            return true;
+        }
+    }
+    break;
+    case HS_MOXIE_MOXIEBOX_FCNTL_F_SETFL:
+    {
+        int host_flags=hs_moxie_moxiebox_el_open_flags(arg);
+        host_flags&=(O_APPEND|O_NONBLOCK|O_DSYNC|O_DIRECT|O_NOATIME|O_SYNC);
+        ret=hfcntl(fd,F_SETFL,host_flags);
+    }
+    break;
+    default:
+    {
+        return hs_moxie_moxiebox_el_syscall_error(machine,HENOSYS);
+    }
+    }
+
+    if(ret<0)
+    {
+        return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
+    }
+    machine->regs[2]=0;
+    return true;
+}
+
+static bool hs_moxie_moxiebox_el_sys_ioctl(hs_moxie_moxiebox_el_t *machine)
+{
+    int fd=hs_moxie_moxiebox_el_fd_host(machine,machine->regs[2]);
+    if(fd<0)
+    {
+        return hs_moxie_moxiebox_el_syscall_error(machine,HEBADF);
+    }
+
+    unsigned long request=(unsigned long)machine->regs[3];
+    uint32_t arg=machine->regs[4];
+    unsigned int size=__HIOC_SIZE(request);
+    unsigned int dir=__HIOC_DIR(request);
+    int ret=-1;
+
+    if(size==0 || dir==__HIOC_NONE)
+    {
+        ret=hioctl(fd,request,(unsigned long)arg);
+    }
+    else
+    {
+        uint8_t buffer[HS_MOXIE_MOXIEBOX_EL_IO_BUFFER_SIZE];
+        void *host_arg=hs_moxie_moxiebox_el_memory_to_host(machine,arg,size,(dir&__HIOC_WRITE)!=0);
+        if(host_arg==NULL)
+        {
+            if(size>sizeof(buffer))
+            {
+                return hs_moxie_moxiebox_el_syscall_error(machine,HEINVAL);
+            }
+            host_arg=buffer;
+            if((dir&__HIOC_WRITE)!=0)
+            {
+                if(!hs_moxie_moxiebox_el_memory_read(machine,arg,buffer,size))
+                {
+                    return hs_moxie_moxiebox_el_syscall_error(machine,HEFAULT);
+                }
+            }
+        }
+        ret=hioctl(fd,request,host_arg);
+        if(ret>=0 && (dir&__HIOC_READ)!=0 && host_arg==buffer)
+        {
+            if(!hs_moxie_moxiebox_el_memory_write(machine,arg,buffer,size))
+            {
+                return hs_moxie_moxiebox_el_syscall_error(machine,HEFAULT);
+            }
+        }
+    }
+
+    if(ret<0)
+    {
+        return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
     }
     machine->regs[2]=(uint32_t)ret;
     return true;
@@ -1112,11 +1338,11 @@ static bool hs_moxie_moxiebox_el_sys_fsync(hs_moxie_moxiebox_el_t *machine)
     int fd=hs_moxie_moxiebox_el_fd_host(machine,machine->regs[2]);
     if(fd<0)
     {
-        return hs_moxie_moxiebox_el_syscall_error(machine,EBADF);
+        return hs_moxie_moxiebox_el_syscall_error(machine,HEBADF);
     }
     if(hfsync(fd)<0)
     {
-        return hs_moxie_moxiebox_el_syscall_error(machine,errno?errno:EIO);
+        return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
     }
     machine->regs[2]=0;
     return true;
@@ -1129,11 +1355,81 @@ static bool hs_moxie_moxiebox_el_sys_mkdir(hs_moxie_moxiebox_el_t *machine)
     const char *path=hs_moxie_moxiebox_el_guest_string(machine,machine->regs[2],path_buffer,sizeof(path_buffer),&err);
     if(path==NULL)
     {
-        return hs_moxie_moxiebox_el_syscall_error(machine,err?(-err):EFAULT);
+        return hs_moxie_moxiebox_el_syscall_error(machine,err?(-err):HEFAULT);
     }
     if(hmkdir(path,(unsigned long)machine->regs[3])<0)
     {
-        return hs_moxie_moxiebox_el_syscall_error(machine,errno?errno:EIO);
+        return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
+    }
+    machine->regs[2]=0;
+    return true;
+}
+
+static hclockid_t hs_moxie_moxiebox_el_clockid(uint32_t clockid)
+{
+    switch(clockid)
+    {
+    case 0:
+        return HCLOCK_REALTIME;
+    case 1:
+        return HCLOCK_MONOTONIC;
+    default:
+        return (hclockid_t)clockid;
+    }
+}
+
+static bool hs_moxie_moxiebox_el_sys_clock_gettime(hs_moxie_moxiebox_el_t *machine)
+{
+    htimespec_t ts;
+    if(hclock_gettime(hs_moxie_moxiebox_el_clockid(machine->regs[2]),&ts)<0)
+    {
+        return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
+    }
+    uint8_t buffer[8];
+    hs_moxie_moxiebox_el_write_u32(buffer+0,(uint32_t)ts.tv_sec);
+    hs_moxie_moxiebox_el_write_u32(buffer+4,(uint32_t)ts.tv_nsec);
+    if(!hs_moxie_moxiebox_el_memory_write(machine,machine->regs[3],buffer,sizeof(buffer)))
+    {
+        return hs_moxie_moxiebox_el_syscall_error(machine,HEFAULT);
+    }
+    machine->regs[2]=0;
+    return true;
+}
+
+static bool hs_moxie_moxiebox_el_sys_clock_getres(hs_moxie_moxiebox_el_t *machine)
+{
+    htimespec_t ts;
+    if(hclock_getres(hs_moxie_moxiebox_el_clockid(machine->regs[2]),&ts)<0)
+    {
+        return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
+    }
+    if(machine->regs[3]!=0)
+    {
+        uint8_t buffer[8];
+        hs_moxie_moxiebox_el_write_u32(buffer+0,(uint32_t)ts.tv_sec);
+        hs_moxie_moxiebox_el_write_u32(buffer+4,(uint32_t)ts.tv_nsec);
+        if(!hs_moxie_moxiebox_el_memory_write(machine,machine->regs[3],buffer,sizeof(buffer)))
+        {
+            return hs_moxie_moxiebox_el_syscall_error(machine,HEFAULT);
+        }
+    }
+    machine->regs[2]=0;
+    return true;
+}
+
+static bool hs_moxie_moxiebox_el_sys_clock_settime(hs_moxie_moxiebox_el_t *machine)
+{
+    uint8_t buffer[8];
+    if(!hs_moxie_moxiebox_el_memory_read(machine,machine->regs[3],buffer,sizeof(buffer)))
+    {
+        return hs_moxie_moxiebox_el_syscall_error(machine,HEFAULT);
+    }
+    htimespec_t ts;
+    ts.tv_sec=(time_t)hs_moxie_moxiebox_el_read_u32(buffer+0);
+    ts.tv_nsec=(long)hs_moxie_moxiebox_el_read_u32(buffer+4);
+    if(hclock_settime(hs_moxie_moxiebox_el_clockid(machine->regs[2]),&ts)<0)
+    {
+        return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
     }
     machine->regs[2]=0;
     return true;
@@ -1144,7 +1440,7 @@ static bool hs_moxie_moxiebox_el_sys_gettimeofday(hs_moxie_moxiebox_el_t *machin
     hgettimeofday_timeval_t tv;
     if(hgettimeofday(&tv,NULL)<0)
     {
-        return hs_moxie_moxiebox_el_syscall_error(machine,errno?errno:EIO);
+        return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
     }
     uint32_t address=machine->regs[2];
     void *host_buffer=hs_moxie_moxiebox_el_memory_to_host(machine,address,8,true);
@@ -1160,7 +1456,7 @@ static bool hs_moxie_moxiebox_el_sys_gettimeofday(hs_moxie_moxiebox_el_t *machin
         hs_moxie_moxiebox_el_write_u32(buffer+4,(uint32_t)tv.tv_usec);
         if(!hs_moxie_moxiebox_el_memory_write(machine,address,buffer,sizeof(buffer)))
         {
-            return hs_moxie_moxiebox_el_syscall_error(machine,EFAULT);
+            return hs_moxie_moxiebox_el_syscall_error(machine,HEFAULT);
         }
     }
     machine->regs[2]=0;
@@ -1182,7 +1478,7 @@ static bool hs_moxie_moxiebox_el_sys_settimeofday(hs_moxie_moxiebox_el_t *machin
         {
             if(!hs_moxie_moxiebox_el_memory_read(machine,machine->regs[2],buffer,sizeof(buffer)))
             {
-                return hs_moxie_moxiebox_el_syscall_error(machine,EFAULT);
+                return hs_moxie_moxiebox_el_syscall_error(machine,HEFAULT);
             }
             src=buffer;
         }
@@ -1198,7 +1494,7 @@ static bool hs_moxie_moxiebox_el_sys_settimeofday(hs_moxie_moxiebox_el_t *machin
         {
             if(!hs_moxie_moxiebox_el_memory_read(machine,machine->regs[3],buffer,sizeof(buffer)))
             {
-                return hs_moxie_moxiebox_el_syscall_error(machine,EFAULT);
+                return hs_moxie_moxiebox_el_syscall_error(machine,HEFAULT);
             }
             src=buffer;
         }
@@ -1209,7 +1505,7 @@ static bool hs_moxie_moxiebox_el_sys_settimeofday(hs_moxie_moxiebox_el_t *machin
 
     if(hsettimeofday(tvp,tzp)<0)
     {
-        return hs_moxie_moxiebox_el_syscall_error(machine,errno?errno:EIO);
+        return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
     }
     machine->regs[2]=0;
     return true;
@@ -1226,7 +1522,7 @@ static bool hs_moxie_moxiebox_el_sys_getrandom(hs_moxie_moxiebox_el_t *machine)
         hgetrandom_ssize_t n=hgetrandom(host_buffer,length,flags);
         if(n<0)
         {
-            return hs_moxie_moxiebox_el_syscall_error(machine,errno?errno:EIO);
+            return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
         }
         machine->regs[2]=(uint32_t)n;
         return true;
@@ -1245,7 +1541,7 @@ static bool hs_moxie_moxiebox_el_sys_getrandom(hs_moxie_moxiebox_el_t *machine)
         {
             if(done==0)
             {
-                return hs_moxie_moxiebox_el_syscall_error(machine,errno?errno:EIO);
+                return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
             }
             break;
         }
@@ -1256,7 +1552,7 @@ static bool hs_moxie_moxiebox_el_sys_getrandom(hs_moxie_moxiebox_el_t *machine)
         size_t write_len=(size_t)n;
         if(!hs_moxie_moxiebox_el_memory_write(machine,address+done,buffer,write_len))
         {
-            return hs_moxie_moxiebox_el_syscall_error(machine,EFAULT);
+            return hs_moxie_moxiebox_el_syscall_error(machine,HEFAULT);
         }
         done+=(uint32_t)write_len;
         if(write_len<chunk)
@@ -1284,14 +1580,60 @@ static bool hs_moxie_moxiebox_el_sys_msync(hs_moxie_moxiebox_el_t *machine)
     void *host=hs_moxie_moxiebox_el_memory_to_host(machine,address,length,false);
     if(host==NULL)
     {
-        return hs_moxie_moxiebox_el_syscall_error(machine,EINVAL);
+        return hs_moxie_moxiebox_el_syscall_error(machine,HEINVAL);
     }
     if(hmsync(host,length,hs_moxie_moxiebox_el_msync_flags(machine->regs[4]))<0)
     {
-        return hs_moxie_moxiebox_el_syscall_error(machine,errno?errno:EIO);
+        return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEIO);
     }
     machine->regs[2]=0;
     return true;
+}
+
+static bool hs_moxie_moxiebox_el_sys_mprotect(hs_moxie_moxiebox_el_t *machine)
+{
+    uint32_t address=machine->regs[2];
+    uint32_t length=machine->regs[3];
+    uint32_t guest_prot=machine->regs[4];
+    if(length==0)
+    {
+        machine->regs[2]=0;
+        return true;
+    }
+    uint64_t end=(uint64_t)address+length;
+    if(end>0x100000000ULL)
+    {
+        return hs_moxie_moxiebox_el_syscall_error(machine,HEINVAL);
+    }
+
+    for(size_t i=0;i<machine->memory_count;i++)
+    {
+        hs_moxie_moxiebox_el_memory_t *mem=&machine->memory[i];
+        uint64_t mem_start=mem->start;
+        uint64_t mem_end=mem_start+mem->length;
+        if(address>=mem_start && end<=mem_end)
+        {
+            size_t offset=(size_t)(address-mem_start);
+            int host_prot=hs_moxie_moxiebox_el_mmap_prot(guest_prot);
+            if(mem->flags.mmap_backed && mem->data!=NULL)
+            {
+                if(hmprotect(mem->data+offset,(size_t)length,host_prot)<0)
+                {
+                    return hs_moxie_moxiebox_el_syscall_error(machine,herrno?herrno:HEACCES);
+                }
+            }
+            if(address==mem->start && length==mem->length)
+            {
+                bool readonly=((guest_prot&HS_MOXIE_MOXIEBOX_PROT_WRITE)==0);
+                mem->flags.readonly=readonly;
+                const char *suffix=strchr(mem->tags,',');
+                snprintf(mem->tags,sizeof(mem->tags),"%s%s",readonly?"ro":"rw",suffix?suffix:",");
+            }
+            machine->regs[2]=0;
+            return true;
+        }
+    }
+    return hs_moxie_moxiebox_el_syscall_error(machine,HENOMEM);
 }
 
 static bool hs_moxie_moxiebox_el_sys_munmap(hs_moxie_moxiebox_el_t *machine)
@@ -1317,7 +1659,7 @@ static bool hs_moxie_moxiebox_el_sys_munmap(hs_moxie_moxiebox_el_t *machine)
             return true;
         }
     }
-    return hs_moxie_moxiebox_el_syscall_error(machine,EINVAL);
+    return hs_moxie_moxiebox_el_syscall_error(machine,HEINVAL);
 }
 
 static bool hs_moxie_moxiebox_el_swi_handle(hs_moxie_moxiebox_el_t *machine,uint32_t number)
@@ -1364,9 +1706,24 @@ static bool hs_moxie_moxiebox_el_swi_handle(hs_moxie_moxiebox_el_t *machine,uint
             handled=hs_moxie_moxiebox_el_sys_open(machine);
         }
         break;
+        case HS_MOXIE_MOXIEBOX_SYS_OPENAT:
+        {
+            handled=hs_moxie_moxiebox_el_sys_openat(machine);
+        }
+        break;
         case HS_MOXIE_MOXIEBOX_SYS_CLOSE:
         {
             handled=hs_moxie_moxiebox_el_sys_close(machine);
+        }
+        break;
+        case HS_MOXIE_MOXIEBOX_SYS_IOCTL:
+        {
+            handled=hs_moxie_moxiebox_el_sys_ioctl(machine);
+        }
+        break;
+        case HS_MOXIE_MOXIEBOX_SYS_FCNTL:
+        {
+            handled=hs_moxie_moxiebox_el_sys_fcntl(machine);
         }
         break;
         case HS_MOXIE_MOXIEBOX_SYS_LSEEK:
@@ -1389,9 +1746,29 @@ static bool hs_moxie_moxiebox_el_swi_handle(hs_moxie_moxiebox_el_t *machine,uint
             handled=hs_moxie_moxiebox_el_sys_settimeofday(machine);
         }
         break;
+        case HS_MOXIE_MOXIEBOX_SYS_CLOCK_SETTIME:
+        {
+            handled=hs_moxie_moxiebox_el_sys_clock_settime(machine);
+        }
+        break;
+        case HS_MOXIE_MOXIEBOX_SYS_CLOCK_GETTIME:
+        {
+            handled=hs_moxie_moxiebox_el_sys_clock_gettime(machine);
+        }
+        break;
+        case HS_MOXIE_MOXIEBOX_SYS_CLOCK_GETRES:
+        {
+            handled=hs_moxie_moxiebox_el_sys_clock_getres(machine);
+        }
+        break;
         case HS_MOXIE_MOXIEBOX_SYS_MMAP:
         {
             handled=hs_moxie_moxiebox_el_sys_mmap(machine);
+        }
+        break;
+        case HS_MOXIE_MOXIEBOX_SYS_MPROTECT:
+        {
+            handled=hs_moxie_moxiebox_el_sys_mprotect(machine);
         }
         break;
         case HS_MOXIE_MOXIEBOX_SYS_MUNMAP:

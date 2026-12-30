@@ -33,6 +33,8 @@ static int hmemoryheap_test(int argc,const char *argv[]);
 static int hobject_test(int argc,const char *argv[]);
 static int hringbuf_test(int argc,const char *argv[]);
 static int hrbtree_test(int argc,const char *argv[]);
+static int hskiplist_test(int argc,const char *argv[]);
+static int hdoublylinkedlist2_test(int argc,const char *argv[]);
 static int hmemory_test(int argc,const char *argv[]);
 static int hlocale_test(int argc,const char *argv[]);
 static int hruntime_test(int argc,const char *argv[]);
@@ -40,6 +42,7 @@ static int hsimulator_test(int argc,const char *argv[]);
 static int h3rdparty_test(int argc,const char *argv[]);
 static int huuid_test(int argc,const char *argv[]);
 static int hcrypto_test(int argc,const char *argv[]);
+
 
 static int (*test_cb[])(int,const char *[])=
 {
@@ -53,6 +56,8 @@ static int (*test_cb[])(int,const char *[])=
     hobject_test,
     hringbuf_test,
     hrbtree_test,
+    hskiplist_test,
+    hdoublylinkedlist2_test,
     hmemory_test,
     hlocale_test,
     hruntime_test,
@@ -278,7 +283,7 @@ static int hdefaults_test(int argc,const char *argv[])
 #endif
 
     {
-        hthrd_t th1= {0};
+        hthrd_t th1= {};
         auto func=[](void *arg)->int
         {
             printf("hdefaults thread(sub):start\r\n");
@@ -992,7 +997,7 @@ static int hobject_test(int argc,const char *argv[])
 
             //释放内存
             hobject_cleanup(hobject_simple_ptr_base(obj));
-            free(obj);
+            delete obj;
         }
         {
             //对象初始化(格式3,C,指针)
@@ -1016,7 +1021,7 @@ static int hobject_test(int argc,const char *argv[])
 
             //释放内存
             hobject_cleanup(hobject_array_ptr_base(obj));
-            free(obj);
+            delete obj;
         }
         {
             //对象初始化(格式3,C,指针)
@@ -1040,7 +1045,7 @@ static int hobject_test(int argc,const char *argv[])
 
             //释放内存
             hobject_cleanup(hobject_managed_ptr_base(obj));
-            free(obj);
+            delete obj;
         }
         {
             //对象初始化(格式3,C,指针)
@@ -1064,7 +1069,7 @@ static int hobject_test(int argc,const char *argv[])
 
             //释放内存
             hobject_cleanup(hobject_managed_array_ptr_base(obj));
-            free(obj);
+            delete obj;
         }
         {
             //对象初始化(格式3,C,指针)
@@ -1088,7 +1093,7 @@ static int hobject_test(int argc,const char *argv[])
 
             //释放内存
             hobject_cleanup(hobject_double_base(obj));
-            free(obj);
+            delete obj;
         }
         {
             //对象初始化(格式3,C,指针)
@@ -1112,7 +1117,7 @@ static int hobject_test(int argc,const char *argv[])
 
             //释放内存
             hobject_cleanup(hobject_int8_base(obj));
-            free(obj);
+            delete obj;
         }
         {
             //对象初始化(格式3,C,指针)
@@ -1136,7 +1141,7 @@ static int hobject_test(int argc,const char *argv[])
 
             //释放内存
             hobject_cleanup(hobject_uint8_base(obj));
-            free(obj);
+            delete obj;
         }
         {
             //对象初始化(格式3,C,指针)
@@ -1160,7 +1165,7 @@ static int hobject_test(int argc,const char *argv[])
 
             //释放内存
             hobject_cleanup(hobject_int32_base(obj));
-            free(obj);
+            delete obj;
         }
         {
             //对象初始化(格式3,C,指针)
@@ -1184,7 +1189,7 @@ static int hobject_test(int argc,const char *argv[])
 
             //释放内存
             hobject_cleanup(hobject_uint32_base(obj));
-            free(obj);
+            delete obj;
         }
         {
             //对象初始化(格式3,C,指针)
@@ -1208,7 +1213,7 @@ static int hobject_test(int argc,const char *argv[])
 
             //释放内存
             hobject_cleanup(hobject_int64_base(obj));
-            free(obj);
+            delete obj;
         }
         {
             //对象初始化(格式3,C,指针)
@@ -1232,7 +1237,7 @@ static int hobject_test(int argc,const char *argv[])
 
             //释放内存
             hobject_cleanup(hobject_uint64_base(obj));
-            free(obj);
+            delete obj;
         }
         {
             //对象初始化(格式3,C,指针)
@@ -1388,9 +1393,10 @@ static int hringbuf_test(int argc,const char *argv[])
     return 0;
 }
 
-static void hrbtree_test_on_find(hrbtree_node_t *node,void *usr)
+static void hrbtree_test_on_find(hrbtree_t *tree,hrbtree_node_t *node,void *usr)
 {
     size_t *count=(size_t *)usr;
+    (void)tree;
     printf("hrbtree_test:find[%d]=%d\r\n",(int)(*count),(int)node->value);
     (*count)++;
 }
@@ -1570,6 +1576,381 @@ static int hrbtree_test(int argc,const char *argv[])
     return 0;
 }
 
+static void hskiplist_test_on_find(hskiplist_t *list,hskiplist_node_t *node,void *usr)
+{
+    size_t *count=(size_t *)usr;
+    (void)list;
+    printf("hskiplist_test:find[%d]=%d\r\n",(int)(*count),(int)node->value);
+    (*count)++;
+}
+
+static size_t hskiplist_test_height(hskiplist_t *list,hskiplist_node_t *node,void *usr)
+{
+    size_t max_height=*(const size_t *)usr;
+    size_t height=1;
+    uint32_t random_value=0;
+    (void)list;
+    (void)node;
+    if(hgetrandom(&random_value,sizeof(random_value),0) <= 0)
+    {
+        random_value=(uint32_t)rand();
+    }
+    while(height < max_height && (random_value&1))
+    {
+        height++;
+        random_value>>=1;
+    }
+    return height;
+}
+
+static int hskiplist_test(int argc,const char *argv[])
+{
+    hskiplist_t list;
+    hskiplist_node_t nodes[10];
+    const uintptr_t values[10]= {5,3,8,3,9,1,3,7,6,3};
+    const size_t node_count=sizeof(nodes)/sizeof(nodes[0]);
+    size_t max_height=hskiplist_max_height();
+
+    (void)argc;
+    (void)argv;
+
+    hdefaults_init();
+    srand(0x12345678);
+    hskiplist_init(&list,hskiplist_test_height,&max_height);
+    for(size_t i=0; i<node_count; i++)
+    {
+        hskiplist_node_init(&nodes[i],values[i]);
+        if(!hskiplist_attach(&list,&nodes[i]))
+        {
+            printf("hskiplist_test:attach failed\r\n");
+            return 1;
+        }
+    }
+
+    {
+        size_t count=0;
+        printf("hskiplist_test:sort=");
+        HSKIPLIST_FOREACH(&list,item)
+        {
+            if(count!=0)
+            {
+                printf(",");
+            }
+            printf("%d",(int)item->value);
+            count++;
+        }
+        printf("\r\n");
+        printf("hskiplist_test:count=%d\r\n",(int)count);
+        printf("hskiplist_test:node_count=%d\r\n",(int)hskiplist_node_count(&list));
+    }
+
+    printf("hskiplist_test:first=%d,last=%d\r\n",(int)hskiplist_first(&list)->value,(int)hskiplist_last(&list)->value);
+
+    {
+        size_t count=0;
+        size_t find_count=hskiplist_find(&list,3,hskiplist_test_on_find,&count);
+        printf("hskiplist_test:find value=3,count=%d,callback_count=%d\r\n",(int)find_count,(int)count);
+    }
+    printf("hskiplist_test:find value=4,count=%d\r\n",(int)hskiplist_find(&list,4,NULL,NULL));
+
+    {
+        //C++随机数测试,值域与固定数字隔离,便于同时验证固定结果
+        std::random_device random_device;
+        std::mt19937 random_engine(random_device());
+        std::uniform_int_distribution<int> count_distribution(8,32);
+        std::uniform_int_distribution<int> value_distribution(10,19);
+        size_t random_count=(size_t)count_distribution(random_engine);
+        std::vector<hskiplist_node_t> random_nodes(random_count);
+        std::vector<uintptr_t> random_values(random_count);
+        for(size_t i=0; i<random_count; i++)
+        {
+            uintptr_t value=(uintptr_t)value_distribution(random_engine);
+            random_values[i]=value;
+            hskiplist_node_init(&random_nodes[i],value);
+            if(!hskiplist_attach(&list,&random_nodes[i]))
+            {
+                printf("hskiplist_test:random attach failed\r\n");
+                return 1;
+            }
+        }
+        printf("hskiplist_test:random_count=%d\r\n",(int)random_count);
+
+        {
+            size_t count=0;
+            HSKIPLIST_FOREACH(&list,item)
+            {
+                count++;
+            }
+            printf("hskiplist_test:random_total_count=%d,node_count=%d\r\n",(int)count,(int)hskiplist_node_count(&list));
+        }
+
+        {
+            uintptr_t target=random_values[random_count/2];
+            size_t expected_count=0;
+            for(size_t i=0; i<random_count; i++)
+            {
+                if(random_values[i]==target)
+                {
+                    expected_count++;
+                }
+            }
+            size_t callback_count=0;
+            size_t find_count=hskiplist_find(&list,target,hskiplist_test_on_find,&callback_count);
+            printf("hskiplist_test:random find value=%d,count=%d,expected=%d,callback_count=%d\r\n",(int)target,(int)find_count,(int)expected_count,(int)callback_count);
+        }
+
+        {
+            bool find_ok=true;
+            for(size_t i=0; i<random_count; i++)
+            {
+                bool value_checked=false;
+                for(size_t j=0; j<i; j++)
+                {
+                    if(random_values[j]==random_values[i])
+                    {
+                        value_checked=true;
+                        break;
+                    }
+                }
+                if(value_checked)
+                {
+                    continue;
+                }
+                size_t expected_count=0;
+                for(size_t j=0; j<random_count; j++)
+                {
+                    if(random_values[j]==random_values[i])
+                    {
+                        expected_count++;
+                    }
+                }
+                size_t find_count=hskiplist_find(&list,random_values[i],NULL,NULL);
+                if(find_count!=expected_count)
+                {
+                    find_ok=false;
+                    printf("hskiplist_test:random find value=%d expected=%d count=%d\r\n",(int)random_values[i],(int)expected_count,(int)find_count);
+                }
+            }
+            size_t fixed_count=hskiplist_find(&list,3,NULL,NULL);
+            if(fixed_count!=4)
+            {
+                find_ok=false;
+                printf("hskiplist_test:random find value=3 expected=4 count=%d\r\n",(int)fixed_count);
+            }
+            printf("hskiplist_test:random_find_check=%d\r\n",(int)find_ok);
+        }
+
+        for(size_t i=0; i<random_count; i++)
+        {
+            hskiplist_detach(&list,&random_nodes[i]);
+        }
+
+        {
+            size_t count=0;
+            HSKIPLIST_FOREACH(&list,item)
+            {
+                count++;
+            }
+            printf("hskiplist_test:random_detach_count=%d,node_count=%d\r\n",(int)count,(int)hskiplist_node_count(&list));
+        }
+    }
+
+    for(size_t i=0; i<node_count; i++)
+    {
+        if(values[i]==3)
+        {
+            hskiplist_detach(&list,&nodes[i]);
+        }
+    }
+
+    {
+        size_t count=0;
+        printf("hskiplist_test:sort_after_detach=");
+        HSKIPLIST_FOREACH(&list,item)
+        {
+            if(count!=0)
+            {
+                printf(",");
+            }
+            printf("%d",(int)item->value);
+            count++;
+        }
+        printf("\r\n");
+        printf("hskiplist_test:count_after_detach=%d\r\n",(int)count);
+    }
+    printf("hskiplist_test:find value=3 after detach,count=%d\r\n",(int)hskiplist_find(&list,3,NULL,NULL));
+
+    for(size_t i=0; i<node_count; i++)
+    {
+        if(values[i]!=3)
+        {
+            hskiplist_detach(&list,&nodes[i]);
+        }
+    }
+    printf("hskiplist_test:empty=%d\r\n",(int)hskiplist_is_empty(&list));
+    printf("hskiplist_test:end\r\n");
+    return 0;
+}
+
+struct hdoublylinkedlist2_test_item
+{
+    int value;
+    hdoublylinkedlist2_node_t node;
+};
+
+static void hdoublylinkedlist2_test_on_enum(hdoublylinkedlist2_t *list,hdoublylinkedlist2_node_t *node,void *usr)
+{
+    size_t *count=(size_t *)usr;
+    (void)list;
+    (void)node;
+    (*count)++;
+}
+
+static int hdoublylinkedlist2_test(int argc,const char *argv[])
+{
+    hdoublylinkedlist2_t list;
+    struct hdoublylinkedlist2_test_item items[6];
+    const int expected[]= {5,1,4,3,6,2};
+    const int expected_reverse[]= {2,6,3,4,1,5};
+    const int expected_after_remove[]= {5,1,3,6,2};
+    bool ok=true;
+
+    (void)argc;
+    (void)argv;
+
+    hdoublylinkedlist2_init(&list);
+    for(size_t i=0; i<sizeof(items)/sizeof(items[0]); i++)
+    {
+        items[i].value=(int)(i+1);
+        hdoublylinkedlist2_node_init(&items[i].node);
+    }
+
+    /* 在头节点前后及任意节点前后插入 */
+    hdoublylinkedlist2_add_back(&list,&list.head,&items[0].node);
+    hdoublylinkedlist2_add_front(&list,&list.head,&items[1].node);
+    hdoublylinkedlist2_add_front(&list,&items[1].node,&items[2].node);
+    hdoublylinkedlist2_add_back(&list,&items[0].node,&items[3].node);
+    hdoublylinkedlist2_add_front(&list,&items[0].node,&items[4].node);
+    hdoublylinkedlist2_add_back(&list,&items[2].node,&items[5].node);
+
+    {
+        size_t index=0;
+        printf("hdoublylinkedlist2_test:forward=");
+        HDOUBLYLINKEDLIST2_FOREACH(&list,item)
+        {
+            const struct hdoublylinkedlist2_test_item *test_item=GET_STRUCT_PTR_BY_MEMBER_PTR(item,struct hdoublylinkedlist2_test_item,node);
+            if(index!=0)
+            {
+                printf(",");
+            }
+            printf("%d",test_item->value);
+            if(index>=sizeof(expected)/sizeof(expected[0]) || test_item->value!=expected[index])
+            {
+                ok=false;
+            }
+            index++;
+        }
+        printf("\r\n");
+        if(index!=sizeof(expected)/sizeof(expected[0]))
+        {
+            ok=false;
+        }
+    }
+
+    {
+        size_t index=0;
+        printf("hdoublylinkedlist2_test:reverse=");
+        for(hdoublylinkedlist2_node_t *item=list.head.prev; item!=&list.head; item=item->prev)
+        {
+            const struct hdoublylinkedlist2_test_item *test_item=GET_STRUCT_PTR_BY_MEMBER_PTR(item,struct hdoublylinkedlist2_test_item,node);
+            if(index!=0)
+            {
+                printf(",");
+            }
+            printf("%d",test_item->value);
+            if(index>=sizeof(expected_reverse)/sizeof(expected_reverse[0]) || test_item->value!=expected_reverse[index])
+            {
+                ok=false;
+            }
+            index++;
+        }
+        printf("\r\n");
+        if(index!=sizeof(expected_reverse)/sizeof(expected_reverse[0]))
+        {
+            ok=false;
+        }
+    }
+
+    {
+        size_t enum_count=0;
+        hdoublylinkedlist2_enum(&list,hdoublylinkedlist2_test_on_enum,&enum_count);
+        printf("hdoublylinkedlist2_test:count=%d,enum_count=%d,empty=%d\r\n",
+               (int)hdoublylinkedlist2_node_count(&list),(int)enum_count,(int)hdoublylinkedlist2_is_empty(&list));
+        if(hdoublylinkedlist2_node_count(&list)!=6 || enum_count!=6 || hdoublylinkedlist2_is_empty(&list))
+        {
+            ok=false;
+        }
+    }
+
+    /* 移除任意节点 */
+    if(!hdoublylinkedlist2_remove(&list,&items[3].node))
+    {
+        ok=false;
+    }
+    {
+        size_t index=0;
+        printf("hdoublylinkedlist2_test:after_remove=");
+        HDOUBLYLINKEDLIST2_FOREACH(&list,item)
+        {
+            const struct hdoublylinkedlist2_test_item *test_item=GET_STRUCT_PTR_BY_MEMBER_PTR(item,struct hdoublylinkedlist2_test_item,node);
+            if(index!=0)
+            {
+                printf(",");
+            }
+            printf("%d",test_item->value);
+            if(index>=sizeof(expected_after_remove)/sizeof(expected_after_remove[0]) || test_item->value!=expected_after_remove[index])
+            {
+                ok=false;
+            }
+            index++;
+        }
+        printf("\r\n");
+        if(index!=sizeof(expected_after_remove)/sizeof(expected_after_remove[0]) || hdoublylinkedlist2_node_count(&list)!=5)
+        {
+            ok=false;
+        }
+    }
+
+    /* 移除全部节点 */
+    while(!hdoublylinkedlist2_is_empty(&list))
+    {
+        if(!hdoublylinkedlist2_remove(&list,list.head.next))
+        {
+            ok=false;
+            break;
+        }
+    }
+    printf("hdoublylinkedlist2_test:empty=%d,count=%d\r\n",
+           (int)hdoublylinkedlist2_is_empty(&list),(int)hdoublylinkedlist2_node_count(&list));
+    if(!hdoublylinkedlist2_is_empty(&list) || hdoublylinkedlist2_node_count(&list)!=0)
+    {
+        ok=false;
+    }
+
+    /* 清空后重新使用 */
+    if(!hdoublylinkedlist2_add_back(&list,NULL,&items[0].node) ||
+            hdoublylinkedlist2_node_count(&list)!=1 ||
+            !hdoublylinkedlist2_remove(&list,&items[0].node) ||
+            !hdoublylinkedlist2_is_empty(&list))
+    {
+        ok=false;
+    }
+
+    printf("hdoublylinkedlist2_test:check=%d\r\n",(int)ok);
+    printf("hdoublylinkedlist2_test:end\r\n");
+    return ok?0:1;
+}
+
 static int hmemory_test(int argc,const char *argv[])
 {
     {
@@ -1686,12 +2067,14 @@ static void hstacklesscoroutine2_co2(hstacklesscoroutine2_scheduler_t *scheduler
             {
                 return true;
             }
-            uintptr_t & usr=*(uintptr_t *)&awaiter->usr;
+            uintptr_t usr=0;
+            memcpy(&usr,&awaiter->usr,sizeof(usr));
             if(usr > 1000)
             {
                 return true;
             }
             usr++;
+            memcpy(&awaiter->usr,&usr,sizeof(usr));
             return false;
         },(void *)(uintptr_t)0));
     }
@@ -1786,7 +2169,7 @@ static int hruntime_test(int argc,const char *argv[])
                 },(void *)helloworld_obj);
                 for(size_t i=0; i < hcoff_fileheader_section_count_get(&hdr) ; i++)
                 {
-                    hcoff_sectionheader_t sectionheader= {0};
+                    hcoff_sectionheader_t sectionheader= {};
                     if(hcoff_sectionheader_read(&sectionheader,i,&input_file))
                     {
                         char section_name[64]= {0};
@@ -1961,7 +2344,7 @@ static int hruntime_test(int argc,const char *argv[])
                         void *pe_image_buffer=hmmap(NULL,pe_image_size,HMMAN_PROT_READ | HMMAN_PROT_WRITE | HMMAN_PROT_EXEC,HMMAN_MAP_ANONYMOUS | HMMAN_MAP_SHARED,(-1),0);
                         if(pe_image_buffer!=NULL)
                         {
-                            hcoff_pe_image_t pe_image= {0};
+                            hcoff_pe_image_t pe_image= {};
                             if(hcoff_pe_image_init(&pe_image,&input_file,pe_image_buffer,pe_image_size))
                             {
                                 printf("hcoff pe image:load ok,relocated=%s,entry=%p\r\n",pe_image.relocated?"true":"false",hcoff_pe_image_entry_point(&pe_image));
@@ -2014,7 +2397,7 @@ static int hruntime_test(int argc,const char *argv[])
                     if(arm_image_buffer!=NULL)
                     {
                         hcoff_namespace_t ns= {0};
-                        hcoff_namespace_relocatable_t relocatable= {0};
+                        hcoff_namespace_relocatable_t relocatable= {};
                         if(hcoff_namespace_relocatable_init(&ns,&relocatable,&input_file,arm_image_buffer,arm_image_size))
                         {
                             const hruntime_symbol_t *foo=hcoff_namespace_symbol_find(&ns,"arm_foo");
@@ -3610,9 +3993,9 @@ static int hcrypto_test(int argc,const char *argv[])
             },NULL,0,bin_pem,len);
 
             {
-                hrsa2048_public_key_t pubkey= {0};
+                hrsa2048_public_key_t pubkey= {};
                 hrsa2048_public_key_load_from_asn1_private_key(&pubkey,bin_pem,len);
-                hrsa2048_private_key_t prikey= {0};
+                hrsa2048_private_key_t prikey= {};
                 hrsa2048_private_key_load_from_asn1_private_key(&prikey,bin_pem,len);
                 {
 
@@ -4328,7 +4711,7 @@ static int hcrypto_test(int argc,const char *argv[])
             }
             else
             {
-                hsha1_context_t ctx= {0};
+                hsha1_context_t ctx= {};
                 hsha1_sha_t sha1= {0};
                 hsha1_starts(&ctx);
                 for(size_t i=0; i<1000; i++)
@@ -4374,7 +4757,7 @@ static int hcrypto_test(int argc,const char *argv[])
             }
             else
             {
-                hsha2_sha224_context_t ctx= {0};
+                hsha2_sha224_context_t ctx= {};
                 hsha2_sha224_t sha2= {0};
                 hsha2_sha224_starts(&ctx);
                 for(size_t i=0; i<1000; i++)
@@ -4421,7 +4804,7 @@ static int hcrypto_test(int argc,const char *argv[])
             }
             else
             {
-                hsha2_sha256_context_t ctx= {0};
+                hsha2_sha256_context_t ctx= {};
                 hsha2_sha256_t sha2= {0};
                 hsha2_sha256_starts(&ctx);
                 for(size_t i=0; i<1000; i++)
@@ -4487,7 +4870,7 @@ static int hcrypto_test(int argc,const char *argv[])
             }
             else
             {
-                hsha2_sha384_context_t ctx= {0};
+                hsha2_sha384_context_t ctx= {};
                 hsha2_sha384_t sha2= {0};
                 hsha2_sha384_starts(&ctx);
                 for(size_t i=0; i<1000; i++)
@@ -4555,7 +4938,7 @@ static int hcrypto_test(int argc,const char *argv[])
             }
             else
             {
-                hsha2_sha512_context_t ctx= {0};
+                hsha2_sha512_context_t ctx= {};
                 hsha2_sha512_t sha2= {0};
                 hsha2_sha512_starts(&ctx);
                 for(size_t i=0; i<1000; i++)
@@ -5123,7 +5506,7 @@ static int hcrypto_test(int argc,const char *argv[])
             hecdsa256_public_key_t pub_key;
             hecdsa256_private_key_t pri_key;
             hecdsa256_signature_t signature;
-        } ecdsa_test_sign[2]= {0};
+        } ecdsa_test_sign[2]= {};
         for(size_t i=0; i<sizeof(ecdsa_test_sign)/sizeof(ecdsa_test_sign[0]); i++)
         {
             printf("hcrypto ecdsa256: keygen %i!\r\n",(int)i);
@@ -5141,7 +5524,7 @@ static int hcrypto_test(int argc,const char *argv[])
             }
         }
         printf("hcrypto ecdsa256: verify 1 using signature 0 ret=%d\r\n",hecdsa256_verify(NULL,ecdsa_test_sign[1].pub_key,hash,ecdsa_test_sign[0].signature));
-        hecdsa256_shared_key_t shared_key[2]= {0};
+        hecdsa256_shared_key_t shared_key[2]= {};
         hecdsa256_ecdh256_keygen(NULL,ecdsa_test_sign[0].pub_key,ecdsa_test_sign[1].pri_key,shared_key[0]);
         hecdsa256_ecdh256_keygen(NULL,ecdsa_test_sign[1].pub_key,ecdsa_test_sign[0].pri_key,shared_key[1]);
         printf("hcrypto ecdsa256: shared_key %s\r\n",memcmp(shared_key[0],shared_key[1],sizeof(hecdsa256_shared_key_t))==0?"ok":"failed");
@@ -5158,7 +5541,7 @@ static int hcrypto_test(int argc,const char *argv[])
             hed25519_edsign_public_key_t pub;
             hed25519_edsign_signature_t  sig;
         }
-        ed25519_test_sign[2]= {0};
+        ed25519_test_sign[2]= {};
         for(size_t i=0; i<sizeof(ed25519_test_sign)/sizeof(ed25519_test_sign[0]); i++)
         {
             hed25519_edsign_sec_generate(ed25519_test_sign[i].sec);

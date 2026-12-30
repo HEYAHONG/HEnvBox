@@ -32,16 +32,20 @@ workflow:
 
 .libs:
   before_script:
+    # Ubuntu 24.04 has no libngtcp2-crypto-ossl-dev, so the ngtcp2 QUIC
+    # interop test is skipped. CMake probes wolfSSL for DTLS 1.3 support.
     - >-
       apt-get install -y -f --no-install-recommends
       libopencv-dev libfreetype-dev libwx*dev libx11-dev libxext-dev
-      libxkbcommon-dev libwayland-dev libserialport-dev
+      libxkbcommon-dev libwayland-dev libserialport-dev libngtcp2-dev
+      libwolfssl-dev libssl-dev pkg-config
 
 # ---------------------------------------------------------------------------
 # CMake native (mirror of ubuntu-cmake-native-test.yml)
 # ---------------------------------------------------------------------------
 cmake-native:
   stage: build
+  timeout: 3h
   before_script:
     - !reference [.base, before_script]
     - !reference [.libs, before_script]
@@ -65,6 +69,7 @@ cmake-native:
 # ---------------------------------------------------------------------------
 cmake-i686:
   stage: build
+  timeout: 3h
   variables:
     LDFLAGS: -static -static-libgcc -static-libstdc++
   before_script:
@@ -88,6 +93,7 @@ cmake-i686:
 # ---------------------------------------------------------------------------
 cmake-i686-mingw:
   stage: build
+  timeout: 3h
   variables:
     LDFLAGS: -static -static-libgcc -static-libstdc++
   before_script:
@@ -115,6 +121,7 @@ cmake-i686-mingw:
 # ---------------------------------------------------------------------------
 cmake-x86_64-mingw:
   stage: build
+  timeout: 3h
   variables:
     LDFLAGS: -static -static-libgcc -static-libstdc++
   before_script:
@@ -142,6 +149,7 @@ cmake-x86_64-mingw:
 # ---------------------------------------------------------------------------
 cmake-aarch64:
   stage: build
+  timeout: 3h
   variables:
     LDFLAGS: -static -static-libgcc -static-libstdc++
   before_script:
@@ -165,12 +173,57 @@ cmake-aarch64:
 # ---------------------------------------------------------------------------
 scons-native:
   stage: build
+  timeout: 3h
   before_script:
     - !reference [.base, before_script]
     - !reference [.libs, before_script]
     - apt-get install -y -f --no-install-recommends scons
   script:
     - cd test && scons
+
+# ---------------------------------------------------------------------------
+# Android (mirror of ubuntu-android-test.yml)
+# ---------------------------------------------------------------------------
+android-test:
+  stage: build
+  # The Android SDK/NDK download and the Gradle builds take a while.
+  timeout: 3h
+  variables:
+    ANDROID_COMPILE_SDK: "34"
+    ANDROID_BUILD_TOOLS: "34.0.0"
+    ANDROID_NDK: "26.1.10909125"
+    ANDROID_CMAKE: "3.31.1"
+  before_script:
+    - apt-get update
+    # hrc compiles its fsgen helper with the host g++ at configure time, so
+    # build-essential is required even though the app itself uses the NDK.
+    - >-
+      apt-get install -y -f --no-install-recommends
+      build-essential openjdk-17-jdk-headless unzip curl ca-certificates
+  script:
+    - bash -c 'set -euo pipefail; . .workflow/scripts/setup-android-sdk.sh; . .workflow/scripts/build-android-projects.sh'
+  artifacts:
+    paths:
+      - dist/test-android-snapshot.tar.gz
+    expire_in: never
+
+# ---------------------------------------------------------------------------
+# Emscripten (mirror of ubuntu-emscripten-test.yml)
+# ---------------------------------------------------------------------------
+emscripten-test:
+  stage: build
+  timeout: 3h
+  before_script:
+    - apt-get update
+    - >-
+      apt-get install -y -f --no-install-recommends
+      emscripten cmake build-essential gcc g++ ca-certificates
+  script:
+    - bash .workflow/scripts/build-emscripten-projects.sh
+  artifacts:
+    paths:
+      - dist/test-emscripten-snapshot.tar.gz
+    expire_in: never
 
 # ---------------------------------------------------------------------------
 # hplatformbox firmware (mirror of ubuntu-cmake-native-hplatformbox.yml)
@@ -188,8 +241,8 @@ cmake-native-hplatformbox:
       libncurses-dev python3-dev gawk wget curl bzip2 xz-utils unzip patch
       file gettext pkg-config rsync meson ninja-build
     - bash .workflow/scripts/build-moxie-toolchain.sh
-    - export PATH="/usr/local/bin:$PATH"
-    - export MOXIE_TOOLCHAIN="/usr/local/bin"
+    - export PATH="/opt/moxie-unknown-elf/bin:$PATH"
+    - export MOXIE_TOOLCHAIN="/opt/moxie-unknown-elf/bin"
   script:
     - cmake -B build -DCMAKE_BUILD_TYPE=$BUILD_TYPE test
     - cmake --build build --config $BUILD_TYPE -t hplatformbox
@@ -483,6 +536,7 @@ windows-msvc:
 # ---------------------------------------------------------------------------
 .release:
   stage: release
+  timeout: 3h
   before_script:
     - !reference [.base, before_script]
   rules:
@@ -566,19 +620,23 @@ release-test-mingw-x86_64:
 # ---------------------------------------------------------------------------
 # Windows release (publishes every zip from dist/ to the testing release)
 # ---------------------------------------------------------------------------
-.release-windows:
+.release-artifacts:
   stage: release
+  timeout: 3h
   before_script:
     - !reference [.base, before_script]
+  variables:
+    # File pattern uploaded by the job; overridden per artifact type.
+    ASSET_GLOB: "dist/*.zip"
   rules:
     - if: '$CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE == "push"'
   script:
     - |
       set -eu
       shopt -s nullglob
-      files=(dist/*.zip)
+      files=($ASSET_GLOB)
       if [ ${#files[@]} -eq 0 ]; then
-        echo "dist/ 中没有可发布的 zip 制品文件" >&2
+        echo "dist/ 中没有可发布的制品文件" >&2
         exit 1
       fi
       PKG_VERSION=testing
@@ -593,7 +651,7 @@ release-test-mingw-x86_64:
         curl -fsS --request DELETE --header "$AUTH" "$API/packages/$pkg_id"
       done
 
-      # 上传本任务的全部 zip 制品到通用包注册表。
+      # 上传本任务的全部制品文件到通用包注册表。
       for asset_path in "${files[@]}"; do
         asset_name=$(basename "$asset_path")
         pkg_url="$API/packages/generic/$PKG_NAME/$PKG_VERSION/$asset_name"
@@ -626,7 +684,7 @@ release-test-mingw-x86_64:
       done
 
 release-windows-x64:
-  extends: .release-windows
+  extends: .release-artifacts
   variables:
     PKG_NAME: htools-windows-x64
   needs:
@@ -639,7 +697,7 @@ release-windows-x64:
       artifacts: true
 
 release-windows-x86:
-  extends: .release-windows
+  extends: .release-artifacts
   variables:
     PKG_NAME: htools-windows-x86
   needs:
@@ -649,4 +707,22 @@ release-windows-x86:
           - TARGET_ARCH: x86
             VCPKG_TRIPLET: x86-windows
             VCVARS: vcvars32.bat
+      artifacts: true
+
+release-android:
+  extends: .release-artifacts
+  variables:
+    PKG_NAME: test-android
+    ASSET_GLOB: "dist/test-android-snapshot.tar.gz"
+  needs:
+    - job: android-test
+      artifacts: true
+
+release-emscripten:
+  extends: .release-artifacts
+  variables:
+    PKG_NAME: test-emscripten
+    ASSET_GLOB: "dist/test-emscripten-snapshot.tar.gz"
+  needs:
+    - job: emscripten-test
       artifacts: true

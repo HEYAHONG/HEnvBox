@@ -11,16 +11,10 @@
 #include "stdint.h"
 #include "stdlib.h"
 #include "stdbool.h"
-#ifdef __cplusplus
-extern "C"
-{
-#endif // __cplusplus
-
 #include "serial/8250/8250.h"
-
-#ifdef __cplusplus
-}
-#endif // __cplusplus
+#include "virtio/virtio.h"
+#include "usb/usb.h"
+#include "pci/pci.h"
 
 #endif // __HS_COMMON_H__
 

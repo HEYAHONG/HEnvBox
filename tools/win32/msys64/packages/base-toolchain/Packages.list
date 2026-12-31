@@ -1,23 +1,14 @@
 mingw-w64-i686-binutils
 mingw-w64-i686-gcc
-mingw-w64-i686-gdb
-mingw-w64-i686-make
 mingw-w64-i686-pkgconf
-mingw-w64-i686-tools-git
-mingw-w64-i686-cmake
 mingw-w64-i686-ninja
 
 mingw-w64-x86_64-binutils
 mingw-w64-x86_64-gcc
-mingw-w64-x86_64-gcc-ada
-mingw-w64-x86_64-gcc-fortran
-mingw-w64-x86_64-gcc-objc
 mingw-w64-x86_64-gdb
 mingw-w64-x86_64-make
 mingw-w64-x86_64-pkgconf
-mingw-w64-x86_64-tools-git
 mingw-w64-x86_64-cmake
-mingw-w64-x86_64-cmake-gui
 mingw-w64-x86_64-ninja
 
 
@@ -29,7 +20,6 @@ mingw-w64-clang-x86_64-llvm-openmp
 mingw-w64-clang-x86_64-gcc-compat
 mingw-w64-clang-x86_64-make
 mingw-w64-clang-x86_64-pkgconf
-mingw-w64-clang-x86_64-tools-git
 mingw-w64-clang-x86_64-cmake
 mingw-w64-clang-x86_64-cmake-gui
 mingw-w64-clang-x86_64-ninja
@@ -42,7 +32,6 @@ mingw-w64-ucrt-x86_64-gcc-objc
 mingw-w64-ucrt-x86_64-gdb
 mingw-w64-ucrt-x86_64-make
 mingw-w64-ucrt-x86_64-pkgconf
-mingw-w64-ucrt-x86_64-tools-git
 mingw-w64-ucrt-x86_64-cmake
 mingw-w64-ucrt-x86_64-cmake-gui
 mingw-w64-ucrt-x86_64-ninja

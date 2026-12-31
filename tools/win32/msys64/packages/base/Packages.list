@@ -13,8 +13,6 @@ jsoncpp-devel
 libarchive-devel
 libargp-devel
 libassuan-devel
-libatomic_ops-devel
-libbobcat-devel
 libbz2-devel
 libcares-devel
 libcbor-devel
@@ -57,7 +55,6 @@ libsqlite-devel
 libssh2-devel
 libtasn1-devel
 libtirpc-devel
-libtre-devel-git
 libunistring-devel
 libuv-devel
 libxml2-devel
@@ -70,19 +67,14 @@ mpfr-devel
 msgpack-c-devel
 ncurses-devel
 openssl-devel
-pcre-devel
 pcre2-devel
-protobuf-devel
 tcl-devel
 ucl-devel
 xorg-util-macros
 xorgproto
 zlib-devel
-msys2-devel
 cmake
 ninja
-automake
-autoconf
 flex
 bison
 texinfo

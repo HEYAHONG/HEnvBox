@@ -1,5 +1,3 @@
-mingw-w64-x86_64-opencv
-mingw-w64-x86_64-python-opencv
 mingw-w64-ucrt-x86_64-opencv
 mingw-w64-ucrt-x86_64-python-opencv
 mingw-w64-clang-x86_64-opencv

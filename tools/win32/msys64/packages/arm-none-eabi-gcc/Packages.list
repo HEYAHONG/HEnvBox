@@ -1,5 +1,3 @@
-mingw-w64-x86_64-arm-none-eabi-gcc
-mingw-w64-x86_64-arm-none-eabi-newlib
 mingw-w64-ucrt-x86_64-arm-none-eabi-binutils
 mingw-w64-ucrt-x86_64-arm-none-eabi-gcc
 mingw-w64-ucrt-x86_64-arm-none-eabi-newlib

@@ -55,6 +55,7 @@ libsqlite-devel
 libssh2-devel
 libtasn1-devel
 libtirpc-devel
+libtre-devel
 libunistring-devel
 libuv-devel
 libxml2-devel
@@ -75,6 +76,8 @@ xorgproto
 zlib-devel
 cmake
 ninja
+automake-wrapper
+autoconf-wrapper
 flex
 bison
 texinfo
